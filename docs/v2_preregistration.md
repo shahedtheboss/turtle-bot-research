@@ -77,3 +77,29 @@ simulation settings); `scripts/run_baseline_v2.sh`, results in `results_v2/w<wor
 **Metrics and analysis:** final success and collision rate with Wilson intervals; no E* (nothing is learned).
 **Descriptive only, no significance tests:** each arm's 5 seeds are shown next to H (one value) and H_noisy (5 seeds).
 These baselines do not change the primary analysis (E* between the 5 learning arms). Frozen by tag `v2-prereg-1.3`.
+
+## Deviation 5 (2026-11-29): final evaluations of world 6, seed 3 repeated under nominal timing
+**What was found:** after all 125 main runs were complete, a data-integrity check measured the simulated time per
+step in every run (training: `sim_time_s / steps` in the episodes CSV; final evaluation: `t_end - t_start` per
+episode). Each action lasts 0.5 s of simulated time. After it, physics runs on until the pause call returns, while the
+robot is already stopped. That gap is timed in wall-clock time, so it grows when the machine is slow to answer.
+Nominal: 0.510-0.513 s/step (laptop) and up to 0.529 s/step (lab PC). In the five lab-PC runs of world 6, seed 3
+(all ran together, 2026-11-28 09:35-13:24), the gap was much larger. In their final evaluations:
+DQN 0.542, DDQN 0.554, D3QN 0.687, Rainbow 1.098, Rainbow + guide 0.581 s/step. In world 6 the obstacles keep moving
+during the gap, so these evaluations measured a harder task than every other run. Worlds 2 and 4s have no moving
+obstacles, so the gap does not change their task. The cause of the load is not known.
+**Rule:** a final evaluation is repeated if its simulated time per step exceeds 0.53 s, and then the final
+evaluations of all five arms of that world and seed are repeated, so the arms stay comparable. The threshold was
+chosen after the timing distribution was seen: the highest value outside world 6, seed 3 is 0.529. Exactly the five
+runs above meet the rule. Interim results of seeds 4-5 had been seen before this check; seed 3 results had not been
+analysed. The decision is based on the timing data, not on outcomes.
+**Procedure:** the saved `model_final.pth` of each run is evaluated again with the same protocol (evaluate_v2, 2 x 20
+episodes, same simulation settings), alone on an idle machine (the laptop), with `scripts/run_reeval_v2.sh`. The new
+evaluation must have nominal timing (at most 0.53 s/step). Results go in `results_v2_reeval/`; the original files are
+kept unchanged.
+**Analysis:** final success for these five runs uses the repeated evaluations. The original values are reported as
+well, in a supplement. E* is unchanged: it comes from training, and for these runs it falls in episodes 40-200,
+where the training gap was small (about 0.53-0.54 s/step). Limitation, to be reported: late training of these runs
+(most of all Rainbow, about 0.9 s/step in episodes 451-500) ran with the larger gap. Sensitivity analysis: the world
+6 E* comparisons are also reported without seed 3. The small lab-PC/laptop difference elsewhere (at most 0.53 vs 0.51
+s/step) is balanced across arms by the whole-seed machine split, and is reported.
